@@ -1,0 +1,149 @@
+{
+  "name": "AI Video Montage (CHOC Stack)",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "ai-montage",
+        "httpMethod": "POST"
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [350, 200]
+    },
+    {
+      "parameters": {
+        "command": "python3 ai_script_writer.py --prompt \"{{$json[\"body\"][\"idea\"]}}\" --output scenes.txt"
+      },
+      "name": "Script Writer",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [550, 200]
+    },
+    {
+      "parameters": {
+        "command": "python3 split_scenes.py --input scenes.txt --output_dir scenes"
+      },
+      "name": "Split Scenes",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [750, 200]
+    },
+    {
+      "parameters": {
+        "command": "for file in scenes/scene*.txt; do python3 generate_image_sd.py --prompt \"$(cat $file)\" --output \"${file%.txt}.png\"; done"
+      },
+      "name": "Generate Images",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [950, 150]
+    },
+    {
+      "parameters": {
+        "command": "for file in scenes/scene*.txt; do python3 generate_voice_coqui.py --text \"$(cat $file)\" --output \"${file%.txt}.wav\"; done"
+      },
+      "name": "Generate Voice",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [950, 250]
+    },
+    {
+      "parameters": {
+        "command": "python3 montage_ffmpeg.py --scenes_dir scenes --output video.mp4"
+      },
+      "name": "Montage Video",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1150, 200]
+    },
+    {
+      "parameters": {
+        "filePath": "video.mp4",
+        "responseCode": 200,
+        "binaryPropertyName": "data"
+      },
+      "name": "Send Video",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1350, 200]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Script Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Script Writer": {
+      "main": [
+        [
+          {
+            "node": "Split Scenes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Scenes": {
+      "main": [
+        [
+          {
+            "node": "Generate Images",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Voice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Images": {
+      "main": [
+        [
+          {
+            "node": "Montage Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Voice": {
+      "main": [
+        [
+          {
+            "node": "Montage Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montage Video": {
+      "main": [
+        [
+          {
+            "node": "Send Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "tags": []
+}
